@@ -1,376 +1,571 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { ShieldCheck, Truck, ArrowLeft, CheckCircle2, AlertTriangle, Lock } from 'lucide-react';
+import {
+  ShieldCheck,
+  ArrowLeft,
+  CheckCircle2,
+  AlertTriangle,
+  Lock,
+  CreditCard,
+  Smartphone,
+  Banknote,
+  MapPin,
+  Plus,
+  LocateFixed,
+} from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useData } from '../../context/DataContext';
+import { useToast } from '../../context/ToastContext';
+import { addressSchema } from '../../utils/validation';
 import { formatCurrency } from '../../utils/formatters';
+import {
+  initiateRazorpayPayment,
+  placeCodOrder,
+  isRazorpayConfigured,
+} from '../../services/paymentService';
 
 export const CheckoutPage = () => {
-  const { cartItems, subtotal, deliveryCharge, totalAmount, meetsMinimumOrder, clearCart } = useCart();
-  const { currentUser } = useAuth();
-  const { placeOrder } = useData();
+  const {
+    cartItems,
+    subtotal,
+    appliedCoupon,
+    couponDiscount,
+    deliveryCharge,
+    totalAmount,
+    meetsMinimumOrder,
+    minimumOrderValue,
+    clearCart,
+  } = useCart();
+  const { currentUser, addresses, addAddress } = useAuth();
+  const { refreshData } = useData();
+  const toast = useToast();
   const navigate = useNavigate();
 
-  const [formData, setFormData] = useState({
-    fullName: currentUser?.name || currentUser?.displayName || '',
-    phone: currentUser?.phone || '9346763478',
-    email: currentUser?.email || 'customer@ashwathfresh.com',
-    houseNo: '',
-    street: '',
-    area: 'Durga Nagar',
-    city: 'Hyderabad',
-    state: 'Telangana / AP',
-    pincode: '500079',
-    notes: ''
-  });
-
+  const defaultAddr = addresses.find((a) => a.isDefault) || addresses[0] || null;
+  const [selectedAddressId, setSelectedAddressId] = useState(defaultAddr?.id || 'new');
+  const [paymentMode, setPaymentMode] = useState('RAZORPAY'); // 'RAZORPAY' | 'COD'
+  const [saveToBook, setSaveToBook] = useState(true);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [locating, setLocating] = useState(false);
 
-  // Orders are only available to authenticated users. This also protects
-  // visitors who manually enter the checkout URL.
+  const [formData, setFormData] = useState({
+    label: 'Home',
+    fullName: defaultAddr?.fullName || currentUser?.name || currentUser?.displayName || '',
+    phone: defaultAddr?.phone || currentUser?.phone || '',
+    email: defaultAddr?.email || currentUser?.email || '',
+    houseNo: defaultAddr?.houseNo || '',
+    street: defaultAddr?.street || '',
+    area: defaultAddr?.area || 'Durga Nagar, Bairamalguda',
+    city: defaultAddr?.city || 'Hyderabad',
+    state: defaultAddr?.state || 'Telangana',
+    pincode: defaultAddr?.pincode || '500079',
+    notes: '',
+    lat: defaultAddr?.lat || undefined,
+    lng: defaultAddr?.lng || undefined,
+  });
+
+  useEffect(() => {
+    if (selectedAddressId && selectedAddressId !== 'new') {
+      const found = addresses.find((a) => a.id === selectedAddressId);
+      if (found) {
+        setFormData((prev) => ({
+          ...prev,
+          ...found,
+          notes: prev.notes,
+        }));
+      }
+    }
+  }, [selectedAddressId, addresses]);
+
   if (!currentUser) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-6">
+      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-6 pb-24">
         <div className="w-16 h-16 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto">
           <Lock className="w-8 h-8" />
         </div>
         <div className="space-y-2">
-          <h2 className="text-2xl font-black text-slate-900">Login Required</h2>
-          <p className="text-xs text-slate-600">Please log in or create an account before placing an order.</p>
+          <h2 className="text-2xl font-black text-slate-900">Sign In Required for Checkout</h2>
+          <p className="text-xs text-slate-600">
+            Browse freely anytime — sign in via Email or Phone OTP to place your order and track live delivery.
+          </p>
         </div>
-        <Link to="/login" state={{ from: '/checkout' }} className="inline-block bg-emerald-600 text-white font-bold text-xs px-6 py-3 rounded-xl shadow-md">
-          Login to Continue
+        <Link
+          to="/login"
+          state={{ from: '/checkout' }}
+          className="inline-block bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-7 py-3.5 rounded-2xl shadow-md"
+        >
+          Login / Sign Up to Continue
         </Link>
       </div>
     );
   }
 
-  // Guard if cart subtotal is under ₹200
   if (cartItems.length === 0 || !meetsMinimumOrder) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-6">
+      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-6 pb-24">
         <div className="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto">
           <AlertTriangle className="w-8 h-8" />
         </div>
         <div className="space-y-2">
-          <h2 className="text-2xl font-black text-slate-900">Minimum Order Required</h2>
+          <h2 className="text-2xl font-black text-slate-900">Minimum Order ₹{minimumOrderValue} Required</h2>
           <p className="text-xs text-slate-600">
-            Minimum order value is <strong>₹200</strong>. Your current subtotal is <strong>₹{subtotal}</strong>. Please add more fresh fruits to proceed.
+            Your current subtotal is <strong>₹{subtotal}</strong>. Please add at least{' '}
+            <strong>₹{Math.max(0, minimumOrderValue - subtotal)}</strong> more to place an order.
           </p>
         </div>
-        <Link to="/cart" className="inline-block bg-emerald-600 text-white font-bold text-xs px-6 py-3 rounded-xl shadow-md">
+        <Link
+          to="/cart"
+          className="inline-block bg-emerald-600 text-white font-bold text-xs px-6 py-3 rounded-xl shadow-md"
+        >
           Return to Cart
         </Link>
       </div>
     );
   }
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+  const handleCaptureGpsPin = () => {
+    if (!('geolocation' in navigator)) {
+      toast?.error('Geolocation is not supported on this device.');
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setFormData((prev) => ({
+          ...prev,
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        }));
+        setLocating(false);
+        toast?.success('Delivery GPS pin captured for accurate live tracking!');
+      },
+      () => {
+        setLocating(false);
+        toast?.warning('Could not detect GPS location. Check browser location permissions.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
   };
 
-  const handleSubmitOrder = async (e) => {
+  const handlePlaceOrder = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
-    if (!currentUser) {
-      navigate('/login', { state: { from: '/checkout' } });
+    if (subtotal < minimumOrderValue) {
+      setErrorMsg(`Minimum order value is ₹${minimumOrderValue}.`);
       return;
     }
 
-    // Double check minimum order validation in order creation logic
-    if (subtotal < 200) {
-      setErrorMsg('Minimum order value is ₹200.');
+    const parsed = addressSchema.safeParse(formData);
+    if (!parsed.success) {
+      setErrorMsg(parsed.error.errors[0]?.message || 'Please check address fields.');
       return;
     }
 
-    if (!formData.fullName || !formData.phone || !formData.houseNo || !formData.street || !formData.pincode) {
-      setErrorMsg('Please fill in all mandatory delivery address fields.');
-      return;
+    const validatedAddress = {
+      id: selectedAddressId !== 'new' ? selectedAddressId : `addr-${Date.now()}`,
+      ...parsed.data,
+      lat: formData.lat,
+      lng: formData.lng,
+    };
+
+    if (selectedAddressId === 'new' && saveToBook) {
+      await addAddress(validatedAddress);
     }
+
+    const checkoutPayload = {
+      items: cartItems,
+      couponCode: appliedCoupon?.code || null,
+      deliveryAddress: validatedAddress,
+      notes: parsed.data.notes || '',
+      customerId: currentUser.uid,
+      customerName: parsed.data.fullName,
+      phone: parsed.data.phone,
+      email: parsed.data.email || currentUser.email || '',
+      subtotal,
+      discountAmount: couponDiscount,
+      deliveryCharge,
+      totalAmount,
+    };
 
     setLoading(true);
 
-    try {
-      const orderPayload = {
-        customerId: currentUser?.uid || `guest-${Date.now()}`,
-        customerName: formData.fullName,
-        phone: formData.phone,
-        email: formData.email,
-        items: cartItems,
-        subtotal,
-        deliveryCharge,
-        totalAmount,
-        paymentMethod: 'COD',
-        paymentStatus: 'Pending',
-        orderStatus: 'Pending',
-        deliveryAddress: {
-          fullName: formData.fullName,
-          phone: formData.phone,
-          email: formData.email,
-          houseNo: formData.houseNo,
-          street: formData.street,
-          area: formData.area,
-          city: formData.city,
-          state: formData.state,
-          pincode: formData.pincode,
-          notes: formData.notes
-        }
-      };
-
-      const createdOrder = await placeOrder(orderPayload);
-
-      // Trigger Confetti effect
+    if (paymentMode === 'COD') {
       try {
-        confetti({
-          particleCount: 100,
-          spread: 70,
-          origin: { y: 0.6 }
-        });
-      } catch (e) {
-        // ignore if confetti unsupported
+        const order = await placeCodOrder(checkoutPayload);
+        await refreshData();
+        try {
+          confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
+        } catch {
+          // ignore
+        }
+        clearCart();
+        navigate('/payment/success', { state: { order } });
+      } catch (err) {
+        setErrorMsg(err?.message || 'Failed to place COD order.');
+      } finally {
+        setLoading(false);
       }
-
-      clearCart();
-      navigate(`/order-confirmation/${createdOrder.orderId}`, { state: { order: createdOrder } });
-    } catch (err) {
-      console.error('Order creation error:', err);
-      setErrorMsg(err.message || 'Failed to place order. Please try again.');
-    } finally {
-      setLoading(false);
+      return;
     }
+
+    // Online Payment via Razorpay
+    await initiateRazorpayPayment(
+      checkoutPayload,
+      async (verifiedOrder) => {
+        setLoading(false);
+        await refreshData();
+        try {
+          confetti({ particleCount: 110, spread: 80, origin: { y: 0.6 } });
+        } catch {
+          // ignore
+        }
+        clearCart();
+        navigate('/payment/success', { state: { order: verifiedOrder } });
+      },
+      (failInfo) => {
+        setLoading(false);
+        navigate('/payment/failed', {
+          state: {
+            message: failInfo.message,
+            orderId: failInfo.orderId,
+            checkoutPayload,
+          },
+        });
+      }
+    );
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 pb-20">
-      
-      <Link to="/cart" className="inline-flex items-center text-xs font-bold text-slate-600 hover:text-emerald-700 space-x-1">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 pb-24">
+      <Link to="/cart" className="inline-flex items-center text-xs font-bold text-slate-600 hover:text-emerald-700 gap-1">
         <ArrowLeft className="w-4 h-4" />
         <span>Back to Cart</span>
       </Link>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        
-        {/* Left Address Form */}
-        <div className="lg:col-span-7 bg-white p-6 sm:p-8 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
-          <div>
-            <h1 className="text-2xl font-black text-slate-900">Delivery Address & Details</h1>
-            <p className="text-xs text-slate-500">Provide your home address for Cash on Delivery fruit delivery</p>
-          </div>
-
-          {errorMsg && (
-            <div className="p-4 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold rounded-2xl flex items-center space-x-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
+        {/* Left: Saved Addresses + Address Form + Payment Selection */}
+        <form onSubmit={handlePlaceOrder} className="lg:col-span-7 space-y-6">
+          {/* Saved Addresses Picker */}
+          <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <h1 className="text-xl font-black text-slate-900 flex items-center gap-2">
+                <MapPin className="w-5 h-5 text-emerald-600" />
+                <span>1. Delivery Address</span>
+              </h1>
+              <button
+                type="button"
+                onClick={handleCaptureGpsPin}
+                disabled={locating}
+                className="text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl flex items-center gap-1.5"
+              >
+                <LocateFixed className="w-3.5 h-3.5" />
+                <span>{locating ? 'Detecting GPS...' : formData.lat ? 'GPS Pin Saved ✓' : 'Detect GPS Pin'}</span>
+              </button>
             </div>
-          )}
 
-          <form onSubmit={handleSubmitOrder} className="space-y-4">
-            
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {addresses.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {addresses.map((addr) => (
+                  <button
+                    key={addr.id}
+                    type="button"
+                    onClick={() => setSelectedAddressId(addr.id)}
+                    className={`text-left p-3.5 rounded-2xl border-2 transition-all text-xs ${
+                      selectedAddressId === addr.id
+                        ? 'border-emerald-600 bg-emerald-50/50'
+                        : 'border-slate-200 hover:border-emerald-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-black text-slate-900 uppercase text-[10px] bg-white px-2 py-0.5 rounded border border-slate-200">
+                        {addr.label}
+                      </span>
+                      {addr.isDefault && (
+                        <span className="text-[10px] font-bold text-emerald-700">Default</span>
+                      )}
+                    </div>
+                    <p className="font-bold text-slate-900">{addr.fullName}</p>
+                    <p className="text-slate-600 line-clamp-2">
+                      {addr.houseNo}, {addr.street}, {addr.area}, {addr.city} - {addr.pincode}
+                    </p>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedAddressId('new');
+                    setFormData((prev) => ({ ...prev, houseNo: '', street: '' }));
+                  }}
+                  className={`p-3.5 rounded-2xl border-2 border-dashed flex items-center justify-center gap-1.5 text-xs font-bold ${
+                    selectedAddressId === 'new'
+                      ? 'border-emerald-600 bg-emerald-50/40 text-emerald-800'
+                      : 'border-slate-300 text-slate-600 hover:border-emerald-400'
+                  }`}
+                >
+                  <Plus className="w-4 h-4" /> Use New Address
+                </button>
+              </div>
+            )}
+
+            {errorMsg && (
+              <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-2xl flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-2">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Full Name *</label>
+                <label className="block font-bold text-slate-700 mb-1">Full Name *</label>
                 <input
                   type="text"
-                  name="fullName"
                   required
                   value={formData.fullName}
-                  onChange={handleChange}
-                  placeholder="e.g. Ramesh Kumar"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                  onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Mobile Number *</label>
+                <label className="block font-bold text-slate-700 mb-1">10-Digit Mobile *</label>
                 <input
                   type="tel"
-                  name="phone"
                   required
                   value={formData.phone}
-                  onChange={handleChange}
-                  placeholder="e.g. 9346763478"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Email Address</label>
-              <input
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder="e.g. name@example.com"
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">House / Flat Number *</label>
+                <label className="block font-bold text-slate-700 mb-1">House / Flat No *</label>
                 <input
                   type="text"
-                  name="houseNo"
                   required
                   value={formData.houseNo}
-                  onChange={handleChange}
-                  placeholder="e.g. Plot: 32, H.No: 7-2-32/P"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                  onChange={(e) => setFormData({ ...formData, houseNo: e.target.value })}
+                  placeholder="e.g. Plot 32, Flat 402"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
-
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Street *</label>
+                <label className="block font-bold text-slate-700 mb-1">Street / Road *</label>
                 <input
                   type="text"
-                  name="street"
                   required
                   value={formData.street}
-                  onChange={handleChange}
-                  placeholder="e.g. Road No: 5"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                  onChange={(e) => setFormData({ ...formData, street: e.target.value })}
+                  placeholder="e.g. Road No. 5"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Area / Landmark</label>
+                <label className="block font-bold text-slate-700 mb-1">Area / Landmark *</label>
                 <input
                   type="text"
-                  name="area"
-                  value={formData.area}
-                  onChange={handleChange}
-                  placeholder="Durga Nagar, Bairamalguda"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">City</label>
-                <input
-                  type="text"
-                  name="city"
-                  value={formData.city}
-                  onChange={handleChange}
-                  placeholder="Hyderabad"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Pincode *</label>
-                <input
-                  type="text"
-                  name="pincode"
                   required
-                  value={formData.pincode}
-                  onChange={handleChange}
-                  placeholder="500079"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                  value={formData.area}
+                  onChange={(e) => setFormData({ ...formData, area: e.target.value })}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500 focus:outline-none"
                 />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">City *</label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.city}
+                    onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Pincode *</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={6}
+                    value={formData.pincode}
+                    onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Order Notes (Optional)</label>
-              <textarea
-                name="notes"
-                rows="2"
+            <div className="text-xs">
+              <label className="block font-bold text-slate-700 mb-1">Delivery Instructions (Optional)</label>
+              <input
+                type="text"
                 value={formData.notes}
-                onChange={handleChange}
-                placeholder="Any special instructions for delivery rider..."
-                className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:border-emerald-500 focus:outline-none"
+                onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                placeholder="Call on arrival / leave with security..."
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-emerald-500 focus:outline-none"
               />
             </div>
 
-            {/* Payment Method Selection */}
-            <div className="pt-4 border-t border-slate-100 space-y-3">
-              <label className="block text-xs font-extrabold text-slate-900 uppercase tracking-wider">Payment Method</label>
-              
-              <div className="p-4 bg-emerald-50 border-2 border-emerald-500 rounded-2xl flex items-center justify-between">
-                <div className="flex items-center space-x-3">
-                  <div className="w-5 h-5 bg-emerald-600 text-white rounded-full flex items-center justify-center font-bold text-xs">
-                    ✓
+            {selectedAddressId === 'new' && (
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={saveToBook}
+                  onChange={(e) => setSaveToBook(e.target.checked)}
+                  className="rounded text-emerald-600"
+                />
+                <span>Save this address to my profile</span>
+              </label>
+            )}
+          </div>
+
+          {/* 2. Payment Gateway Selection */}
+          <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+            <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-emerald-600" />
+              <span>2. Select Payment Method</span>
+            </h2>
+
+            <div className="space-y-3">
+              {/* Razorpay Online Payment */}
+              <label
+                className={`block p-4 rounded-2xl border-2 cursor-pointer transition-all ${
+                  paymentMode === 'RAZORPAY'
+                    ? 'border-emerald-600 bg-emerald-50/50'
+                    : 'border-slate-200 hover:border-emerald-300'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="radio"
+                      name="paymentMode"
+                      checked={paymentMode === 'RAZORPAY'}
+                      onChange={() => setPaymentMode('RAZORPAY')}
+                      className="mt-1 text-emerald-600"
+                    />
+                    <div>
+                      <span className="text-sm font-black text-slate-900 flex items-center gap-2">
+                        <Smartphone className="w-4 h-4 text-emerald-600" />
+                        Pay Online via Razorpay
+                      </span>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        UPI (Google Pay, PhonePe, Paytm), Debit/Credit Cards & Net Banking
+                      </p>
+                      {!isRazorpayConfigured() && (
+                        <p className="text-[10px] text-amber-700 font-bold mt-1">
+                          Note: Requires VITE_RAZORPAY_KEY_ID & Firebase Cloud Functions to process live transactions.
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900">CASH ON DELIVERY (COD)</h4>
-                    <p className="text-[11px] text-emerald-800 font-medium">Pay in cash when fresh fruits are delivered to your door.</p>
+                  <div className="flex items-center gap-1 text-slate-400">
+                    <CreditCard className="w-4 h-4" />
                   </div>
                 </div>
-                <span className="text-xs font-extrabold text-emerald-700 bg-white px-3 py-1 rounded-full border border-emerald-200">
-                  ONLY PAYMENT METHOD
-                </span>
-              </div>
+              </label>
+
+              {/* Cash on Delivery */}
+              <label
+                className={`block p-4 rounded-2xl border-2 cursor-pointer transition-all ${
+                  paymentMode === 'COD'
+                    ? 'border-emerald-600 bg-emerald-50/50'
+                    : 'border-slate-200 hover:border-emerald-300'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <input
+                      type="radio"
+                      name="paymentMode"
+                      checked={paymentMode === 'COD'}
+                      onChange={() => setPaymentMode('COD')}
+                      className="mt-1 text-emerald-600"
+                    />
+                    <div>
+                      <span className="text-sm font-black text-slate-900 flex items-center gap-2">
+                        <Banknote className="w-4 h-4 text-emerald-600" />
+                        Cash on Delivery (COD)
+                      </span>
+                      <p className="text-[11px] text-slate-600 mt-0.5">
+                        Pay in cash when your fresh fruit box arrives at your doorstep.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </label>
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center space-x-2"
+              className="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm uppercase tracking-wider rounded-2xl shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all"
             >
-              {loading ? (
-                <span>Placing Order...</span>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-5 h-5" />
-                  <span>PLACE ORDER (₹{totalAmount})</span>
-                </>
-              )}
+              <CheckCircle2 className="w-5 h-5" />
+              <span>
+                {loading
+                  ? 'Processing Order...'
+                  : paymentMode === 'RAZORPAY'
+                  ? `PAY ${formatCurrency(totalAmount)} ONLINE`
+                  : `PLACE COD ORDER (${formatCurrency(totalAmount)})`}
+              </span>
             </button>
+          </div>
+        </form>
 
-          </form>
-        </div>
+        {/* Right: Order Summary */}
+        <div className="lg:col-span-5 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-5 sticky top-24">
+          <h3 className="text-lg font-black text-slate-900 border-b border-slate-100 pb-3">
+            Order Summary ({cartItems.length} items)
+          </h3>
 
-        {/* Right Summary Sidebar */}
-        <div className="lg:col-span-5 bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-6">
-          <h3 className="text-lg font-black text-slate-900 border-b border-slate-100 pb-3">Order Items ({cartItems.length})</h3>
-
-          <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
-            {cartItems.map(item => (
-              <div key={item.id} className="flex items-center justify-between text-xs py-2 border-b border-slate-50">
-                <div className="flex items-center space-x-3">
+          <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+            {cartItems.map((item) => (
+              <div
+                key={item.cartKey || item.id}
+                className="flex items-center justify-between text-xs py-2 border-b border-slate-50"
+              >
+                <div className="flex items-center gap-3">
                   <img src={item.imageUrl} alt={item.name} className="w-10 h-10 object-cover rounded-lg" />
                   <div>
                     <span className="font-bold text-slate-900 block">{item.name}</span>
-                    <span className="text-[11px] text-slate-500">Qty: {item.quantity} x ₹{item.price}</span>
+                    <span className="text-[11px] text-slate-500">
+                      {item.quantity} × {formatCurrency(item.price)} / {item.unit}
+                    </span>
                   </div>
                 </div>
-                <span className="font-bold text-slate-900">₹{item.price * item.quantity}</span>
+                <span className="font-extrabold text-slate-900">
+                  {formatCurrency(item.price * item.quantity)}
+                </span>
               </div>
             ))}
           </div>
 
-          <div className="space-y-2 text-xs pt-3 border-t border-slate-100">
+          <div className="space-y-2 text-xs pt-2 border-t border-slate-100">
             <div className="flex justify-between text-slate-600">
               <span>Subtotal</span>
               <span className="font-bold text-slate-900">{formatCurrency(subtotal)}</span>
             </div>
+            {couponDiscount > 0 && (
+              <div className="flex justify-between text-emerald-700 font-bold">
+                <span>Coupon ({appliedCoupon?.code})</span>
+                <span>-{formatCurrency(couponDiscount)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-slate-600">
               <span>Delivery Charge</span>
-              <span className="font-bold text-emerald-600">{deliveryCharge === 0 ? 'FREE' : formatCurrency(deliveryCharge)}</span>
+              <span className="font-bold text-emerald-600">
+                {deliveryCharge === 0 ? 'FREE' : formatCurrency(deliveryCharge)}
+              </span>
             </div>
-            <div className="flex justify-between text-sm font-black text-slate-900 border-t border-slate-100 pt-2">
-              <span>Grand Total</span>
+            <div className="flex justify-between text-base font-black text-slate-900 border-t border-slate-100 pt-3">
+              <span>Total Payable</span>
               <span className="text-emerald-700">{formatCurrency(totalAmount)}</span>
             </div>
           </div>
-
-          <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl space-y-1 text-xs text-amber-900 font-medium">
-            <span className="font-bold block">⚡ Fast Fresh Fruit Delivery</span>
-            <p className="text-[11px] leading-relaxed">
-              Your order will be prepared freshly and dispatched to {formData.area || 'your address'}. Please keep cash ready.
-            </p>
-          </div>
         </div>
-
       </div>
-
     </div>
   );
 };

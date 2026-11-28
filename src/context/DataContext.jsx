@@ -7,13 +7,28 @@ import {
   saveCategoryService,
   deleteCategoryService,
   getOrdersService,
-  createOrderService,
   updateOrderStatusService,
+  assignDeliveryPartnerService,
   getSettingsService,
   saveSettingsService,
-  seedDatabase
+  getCouponsService,
+  saveCouponService,
+  deleteCouponService,
+  getReviewsService,
+  addReviewService,
+  getDeliveryPartnersService,
+  saveDeliveryPartnerService,
+  getPaymentsService,
+  seedDatabase,
 } from '../firebase/storeService';
-import { INITIAL_CATEGORIES, INITIAL_PRODUCTS, INITIAL_SETTINGS } from '../firebase/seedData';
+import {
+  INITIAL_CATEGORIES,
+  INITIAL_PRODUCTS,
+  INITIAL_SETTINGS,
+  INITIAL_COUPONS,
+  INITIAL_DELIVERY_PARTNERS,
+  INITIAL_REVIEWS,
+} from '../firebase/seedData';
 
 const DataContext = createContext();
 
@@ -21,26 +36,46 @@ export const DataProvider = ({ children }) => {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [coupons, setCoupons] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [deliveryPartners, setDeliveryPartners] = useState([]);
+  const [payments, setPayments] = useState([]);
   const [settings, setSettings] = useState(INITIAL_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
-  // Load all initial store data
   const refreshData = useCallback(async () => {
     setLoading(true);
     try {
-      const [prodsData, catsData, ordersData, settingsData] = await Promise.all([
+      const [
+        prodsData,
+        catsData,
+        ordersData,
+        settingsData,
+        couponsData,
+        partnersData,
+        reviewsData,
+        paymentsData,
+      ] = await Promise.all([
         getProductsService(),
         getCategoriesService(),
         getOrdersService(),
-        getSettingsService()
+        getSettingsService(),
+        getCouponsService(),
+        getDeliveryPartnersService(),
+        getReviewsService(),
+        getPaymentsService(),
       ]);
 
       setProducts(prodsData || INITIAL_PRODUCTS);
       setCategories(catsData || INITIAL_CATEGORIES);
       setOrders(ordersData || []);
       setSettings(settingsData || INITIAL_SETTINGS);
+      setCoupons(couponsData || INITIAL_COUPONS);
+      setDeliveryPartners(partnersData || INITIAL_DELIVERY_PARTNERS);
+      setReviews(reviewsData || INITIAL_REVIEWS);
+      setPayments(paymentsData || []);
     } catch (err) {
       console.error('Error refreshing store data:', err);
     } finally {
@@ -65,7 +100,7 @@ export const DataProvider = ({ children }) => {
   };
 
   const toggleProductActive = async (productId, currentActive) => {
-    const prod = products.find(p => p.id === productId);
+    const prod = products.find((p) => p.id === productId);
     if (prod) {
       await saveProductService({ ...prod, active: !currentActive });
       await refreshData();
@@ -73,7 +108,7 @@ export const DataProvider = ({ children }) => {
   };
 
   const toggleProductFeatured = async (productId, currentFeatured) => {
-    const prod = products.find(p => p.id === productId);
+    const prod = products.find((p) => p.id === productId);
     if (prod) {
       await saveProductService({ ...prod, featured: !currentFeatured });
       await refreshData();
@@ -92,15 +127,51 @@ export const DataProvider = ({ children }) => {
     await refreshData();
   };
 
-  // Order Actions
-  const placeOrder = async (orderData) => {
-    const created = await createOrderService(orderData);
+  // Coupon Actions
+  const addOrUpdateCoupon = async (couponData) => {
+    const saved = await saveCouponService(couponData);
     await refreshData();
-    return created;
+    return saved;
   };
 
-  const updateOrderStatus = async (orderId, orderStatus, paymentStatus) => {
-    await updateOrderStatusService(orderId, orderStatus, paymentStatus);
+  const deleteCoupon = async (couponId) => {
+    await deleteCouponService(couponId);
+    await refreshData();
+  };
+
+  // Review Actions
+  const submitReview = async (reviewData) => {
+    const saved = await addReviewService(reviewData);
+    const prod = products.find((p) => p.id === reviewData.productId);
+    if (prod) {
+      const prodReviews = [saved, ...reviews.filter((r) => r.productId === prod.id)];
+      const avg =
+        prodReviews.reduce((s, r) => s + Number(r.rating), 0) / prodReviews.length;
+      await saveProductService({
+        ...prod,
+        rating: Math.round(avg * 10) / 10,
+        reviewCount: prodReviews.length,
+      });
+    }
+    await refreshData();
+    return saved;
+  };
+
+  // Delivery Partner Actions
+  const addOrUpdatePartner = async (partnerData) => {
+    const saved = await saveDeliveryPartnerService(partnerData);
+    await refreshData();
+    return saved;
+  };
+
+  const assignPartnerToOrder = async (orderId, partner) => {
+    await assignDeliveryPartnerService(orderId, partner);
+    await refreshData();
+  };
+
+  // Order Status Actions
+  const updateOrderStatus = async (orderId, orderStatus, paymentStatus, extraFields = {}) => {
+    await updateOrderStatusService(orderId, orderStatus, paymentStatus, extraFields);
     await refreshData();
   };
 
@@ -119,16 +190,45 @@ export const DataProvider = ({ children }) => {
   };
 
   // Sales Analytics Helper
+  const formatAnalyticsResult = (filteredOrders) => {
+    const validOrders = filteredOrders.filter((o) => o.orderStatus !== 'Cancelled' && o.orderStatus !== 'Refunded');
+    const totalSales = validOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
+    const totalOrders = filteredOrders.length;
+    const deliveredOrders = filteredOrders.filter((o) => o.orderStatus === 'Delivered').length;
+    const cancelledOrders = filteredOrders.filter((o) => o.orderStatus === 'Cancelled').length;
+    const codOrders = filteredOrders.filter((o) => o.paymentMethod === 'COD').length;
+    const onlineOrders = filteredOrders.filter((o) => o.paymentMethod !== 'COD').length;
+    const productsSold = validOrders.reduce((sum, o) => {
+      const itemsCount = (o.items || []).reduce((iSum, i) => iSum + (Number(i.quantity) || 1), 0);
+      return sum + itemsCount;
+    }, 0);
+    const avgOrderValue = validOrders.length > 0 ? Math.round(totalSales / validOrders.length) : 0;
+
+    return {
+      totalSales,
+      totalOrders,
+      deliveredOrders,
+      cancelledOrders,
+      codOrders,
+      onlineOrders,
+      productsSold,
+      avgOrderValue,
+      orders: filteredOrders,
+    };
+  };
+
   const calculateSalesAnalytics = (timeframe = 'today', customStartDate = null, customEndDate = null) => {
     const now = new Date();
     let startDate = new Date();
     startDate.setHours(0, 0, 0, 0);
 
-    if (timeframe === 'yesterday') {
+    if (timeframe === 'all') {
+      return formatAnalyticsResult(orders);
+    } else if (timeframe === 'yesterday') {
       startDate.setDate(now.getDate() - 1);
       const endDate = new Date(startDate);
       endDate.setHours(23, 59, 59, 999);
-      const filtered = orders.filter(o => {
+      const filtered = orders.filter((o) => {
         const d = new Date(o.createdAt);
         return d >= startDate && d <= endDate;
       });
@@ -141,53 +241,27 @@ export const DataProvider = ({ children }) => {
       startDate = new Date(customStartDate);
       const endDate = new Date(customEndDate);
       endDate.setHours(23, 59, 59, 999);
-      const filtered = orders.filter(o => {
+      const filtered = orders.filter((o) => {
         const d = new Date(o.createdAt);
         return d >= startDate && d <= endDate;
       });
       return formatAnalyticsResult(filtered);
     }
 
-    const filtered = orders.filter(o => new Date(o.createdAt) >= startDate);
+    const filtered = orders.filter((o) => new Date(o.createdAt) >= startDate);
     return formatAnalyticsResult(filtered);
   };
 
-  const formatAnalyticsResult = (filteredOrders) => {
-    const totalSales = filteredOrders.reduce((sum, o) => sum + (Number(o.totalAmount) || 0), 0);
-    const totalOrders = filteredOrders.length;
-    const deliveredOrders = filteredOrders.filter(o => o.orderStatus === 'Delivered').length;
-    const cancelledOrders = filteredOrders.filter(o => o.orderStatus === 'Cancelled').length;
-    const codOrders = filteredOrders.filter(o => o.paymentMethod === 'COD').length;
-    const productsSold = filteredOrders.reduce((sum, o) => {
-      const itemsCount = (o.items || []).reduce((iSum, i) => iSum + (Number(i.quantity) || 1), 0);
-      return sum + itemsCount;
-    }, 0);
-    const avgOrderValue = totalOrders > 0 ? Math.round(totalSales / totalOrders) : 0;
-
-    return {
-      totalSales,
-      totalOrders,
-      deliveredOrders,
-      cancelledOrders,
-      codOrders,
-      productsSold,
-      avgOrderValue,
-      orders: filteredOrders
-    };
-  };
-
-  // Filtered Products for Customer view
-  const filteredProducts = products.filter(product => {
+  const filteredProducts = products.filter((product) => {
     if (!product.active) return false;
-
-    const matchesSearch = searchQuery.trim() === '' ||
+    const matchesSearch =
+      searchQuery.trim() === '' ||
       product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (product.category && product.category.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (product.description && product.description.toLowerCase().includes(searchQuery.toLowerCase()));
-
-    const matchesCategory = selectedCategory === 'All' ||
+    const matchesCategory =
+      selectedCategory === 'All' ||
       (product.category && product.category.toLowerCase() === selectedCategory.toLowerCase());
-
     return matchesSearch && matchesCategory;
   });
 
@@ -196,6 +270,10 @@ export const DataProvider = ({ children }) => {
     filteredProducts,
     categories,
     orders,
+    coupons,
+    reviews,
+    deliveryPartners,
+    payments,
     settings,
     loading,
     searchQuery,
@@ -209,11 +287,15 @@ export const DataProvider = ({ children }) => {
     toggleProductFeatured,
     addOrUpdateCategory,
     deleteCategory,
-    placeOrder,
+    addOrUpdateCoupon,
+    deleteCoupon,
+    submitReview,
+    addOrUpdatePartner,
+    assignPartnerToOrder,
     updateOrderStatus,
     updateSettings,
     triggerSeedDatabase,
-    calculateSalesAnalytics
+    calculateSalesAnalytics,
   };
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

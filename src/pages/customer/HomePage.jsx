@@ -4,149 +4,193 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
-  ShieldCheck,
-  Truck,
-  HeartHandshake,
   CheckCircle,
   PhoneCall,
-  Apple,
+  ShoppingBag,
+  ArrowRight,
+  Tag,
+  Copy,
+  Check,
+  Star,
+  Flame,
+  Award,
   Sun,
   Plane,
-  Citrus,
-  Palmtree,
-  PackageCheck,
-  CupSoda
+  Mail,
 } from 'lucide-react';
-export const HomePage = () => {
-  const palakovaProduct = {
-    id: 'prod-palakova-01',
-    name: 'Ashwath Fresh Palakova',
-    description: 'Traditional authentic homemade milk sweet made with pure high-quality fresh milk and sugar, prepared with a rich homemade taste.',
-    category: 'Palakova',
-    price: 130,
-    unit: '250 grams',
-    weight: '250g',
-    imageUrl: '/palakova.svg',
-    stock: 50,
-    featured: true,
-    active: true
-  };
+import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import ProductCard from '../../components/product/ProductCard';
+import { ProductGridSkeleton } from '../../components/common/SkeletonCard';
+import { subscribeNewsletterService } from '../../firebase/storeService';
+import { setPageSEO } from '../../utils/seo';
 
-  const produceShowcaseImages = [
-    { name: 'Mangoes', type: 'Fruit', img: 'https://images.unsplash.com/photo-1553279768-865429fa0078?auto=format&fit=crop&q=85&w=800' },
-    { name: 'Tomatoes', type: 'Vegetable', img: 'https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&q=85&w=800' },
-    { name: 'Bananas', type: 'Fruit', img: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&q=85&w=800' },
-    { name: 'Carrots', type: 'Vegetable', img: 'https://images.unsplash.com/photo-1447175008436-054170c2e979?auto=format&fit=crop&q=85&w=800' },
-    { name: 'Watermelon', type: 'Fruit', img: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?auto=format&fit=crop&q=85&w=800' },
-    { name: 'Broccoli', type: 'Vegetable', img: 'https://images.unsplash.com/photo-1459411621453-7b03977f4bfc?auto=format&fit=crop&q=85&w=800' },
-    { name: 'Apples', type: 'Fruit', img: 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?auto=format&fit=crop&q=85&w=800' },
-    { name: 'Pineapple', type: 'Fruit', img: 'https://images.unsplash.com/photo-1550258987-190a2d41a8ba?auto=format&fit=crop&q=85&w=800' },
-    { name: 'Spinach', type: 'Vegetable', img: 'https://images.unsplash.com/photo-1576045057995-568f588f82fb?auto=format&fit=crop&q=85&w=800' },
-    { name: 'Bell Peppers', type: 'Vegetable', img: 'https://images.unsplash.com/photo-1563565375-f3fdfdbefa83?auto=format&fit=crop&q=85&w=800' },
-    { name: 'Grapes', type: 'Fruit', img: 'https://images.unsplash.com/photo-1537640538966-79f369143f8f?auto=format&fit=crop&q=85&w=800' },
-    { name: 'Cucumber', type: 'Vegetable', img: 'https://images.unsplash.com/photo-1604977042946-1eecc30f269e?auto=format&fit=crop&q=85&w=800' },
-    { name: 'Pomegranate', type: 'Fruit', img: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&q=85&w=800' }
-  ];
+export const HomePage = () => {
+  const { products, categories, coupons, reviews, settings, loading } = useData();
+  const { recentlyViewed } = useAuth();
+  const toast = useToast();
+
   const [activeProduce, setActiveProduce] = useState(0);
   const [isSliderMoving, setIsSliderMoving] = useState(true);
+  const [copiedCode, setCopiedCode] = useState('');
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+
+  useEffect(() => {
+    setPageSEO({
+      title: 'Fresh Fruits, Fruit Delivery & Special Palakova',
+      description:
+        'Order farm-fresh fruits, seasonal mangoes, imported fruits, fruit combos, fresh juices & Ashwath Fresh Palakova. UPI, Cards, NetBanking & COD. Min order ₹200.',
+    });
+  }, []);
+
+  const produceShowcaseImages = [
+    { name: 'Shimla Apples', type: 'Fresh Fruits', img: 'https://images.unsplash.com/photo-1560806887-1e4cd0b6cbd6?auto=format&fit=crop&q=85&w=800' },
+    { name: 'Alphonso Mangoes', type: 'Seasonal Fruits', img: 'https://images.unsplash.com/photo-1553279768-865429fa0078?auto=format&fit=crop&q=85&w=800' },
+    { name: 'Robusta Bananas', type: 'Fresh Fruits', img: 'https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&q=85&w=800' },
+    { name: 'Zespri Kiwi', type: 'Imported Fruits', img: 'https://images.unsplash.com/photo-1585059819970-311922c2a0bf?auto=format&fit=crop&q=85&w=800' },
+    { name: 'Hybrid Watermelon', type: 'Seasonal Fruits', img: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?auto=format&fit=crop&q=85&w=800' },
+    { name: 'Royal Pomegranate', type: 'Fresh Fruits', img: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?auto=format&fit=crop&q=85&w=800' },
+  ];
+
   const sliderItems = [...produceShowcaseImages, ...produceShowcaseImages];
 
   useEffect(() => {
-    const sliderTimer = window.setInterval(() => {
-      setActiveProduce((current) => current + 1);
-    }, 4500);
+    const timer = window.setInterval(() => {
+      setActiveProduce((cur) => cur + 1);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, []);
 
-    return () => window.clearInterval(sliderTimer);
-  }, [produceShowcaseImages.length]);
+  const activeProducts = products.filter((p) => p.active);
+  const trendingFruits = activeProducts
+    .filter((p) => p.trending && p.category !== 'Special Products')
+    .slice(0, 4);
+  const bestSellers = activeProducts
+    .filter((p) => p.bestSeller && p.category !== 'Special Products')
+    .slice(0, 4);
+  const seasonalFruits = activeProducts
+    .filter((p) => p.category === 'Seasonal Fruits' || p.category === 'Tropical Fruits')
+    .slice(0, 4);
+  const importedFruits = activeProducts
+    .filter((p) => p.category === 'Imported Fruits')
+    .slice(0, 4);
+  const recentProducts = recentlyViewed
+    .map((id) => activeProducts.find((p) => p.id === id))
+    .filter(Boolean)
+    .slice(0, 4);
+  const recommendedProducts = activeProducts
+    .filter((p) => p.featured && p.category !== 'Special Products')
+    .slice(0, 4);
 
-  const showPreviousProduce = () => {
-    setIsSliderMoving(true);
-    setActiveProduce((current) => current === 0 ? produceShowcaseImages.length - 1 : current - 1);
+  const palakovaProduct =
+    activeProducts.find(
+      (p) => p.category === 'Special Products' || p.name?.toLowerCase().includes('palakova')
+    ) || {
+      id: 'prod-palakova-01',
+      slug: 'ashwath-fresh-palakova',
+      name: 'Ashwath Fresh Palakova',
+      description:
+        'Traditional authentic homemade milk sweet made with pure high-quality fresh milk and sugar directly from Tadakanapally.',
+      category: 'Special Products',
+      originalPrice: 150,
+      price: 130,
+      discountPercent: 13,
+      unit: '250 grams',
+      weight: '250g',
+      imageUrl: '/palakova.svg',
+      stock: 50,
+      featured: true,
+      active: true,
+    };
+
+  const handleCopyCoupon = (code) => {
+    navigator.clipboard?.writeText(code);
+    setCopiedCode(code);
+    toast?.success(`Coupon ${code} copied! Apply it in Cart.`);
+    setTimeout(() => setCopiedCode(''), 2000);
   };
 
-  const showNextProduce = () => {
-    setIsSliderMoving(true);
-    setActiveProduce((current) => current + 1);
+  const handleNewsletter = async (e) => {
+    e.preventDefault();
+    if (!newsletterEmail.trim()) return;
+    await subscribeNewsletterService(newsletterEmail);
+    toast?.success('Subscribed! Watch your inbox for weekly fresh fruit offers.');
+    setNewsletterEmail('');
   };
 
   return (
-    <div className="space-y-16 bg-[linear-gradient(180deg,#f8fafc_0%,#ffffff_42%,#f0fdf4_100%)] pb-20">
-      
+    <div className="space-y-14 bg-[linear-gradient(180deg,#f8fafc_0%,#ffffff_40%,#f0fdf4_100%)] pb-20">
       {/* HERO SECTION */}
-      <section className="relative overflow-hidden rounded-b-[2.5rem] bg-linear-to-br from-[#063b2b] via-emerald-900 to-[#092f24] py-14 text-white shadow-[0_24px_70px_-32px_rgba(6,95,70,0.8)] sm:py-20 lg:py-24">
-        {/* Background Subtle Shapes */}
+      <section className="relative overflow-hidden rounded-b-[2.5rem] bg-linear-to-br from-[#063b2b] via-emerald-900 to-[#092f24] py-12 text-white shadow-2xl sm:py-16 lg:py-20">
         <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#22c55e_1px,transparent_1px)] bg-size-[16px_16px]" />
-        
+
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            
-            {/* Left Content */}
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-              <div className="inline-flex items-center space-x-2 rounded-full border border-emerald-300/20 bg-emerald-400/10 px-4 py-2 text-xs font-semibold text-emerald-100 backdrop-blur-md">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            {/* Left Copy */}
+            <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
+              <div className="inline-flex items-center space-x-2 rounded-full border border-emerald-300/20 bg-emerald-400/10 px-4 py-1.5 text-xs font-bold text-emerald-100 backdrop-blur-md">
                 <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" />
-                <span>100% Farm Fresh Fruits & Vegetables • Cash on Delivery</span>
+                <span>100% Farm Fresh Fruits • UPI, Cards & Cash on Delivery</span>
               </div>
 
-              <h1 className="max-w-3xl text-4xl font-black leading-[1.02] tracking-tight sm:text-5xl lg:text-7xl">
-                FRESH FRUITS & VEGGIES,<br />
+              <h1 className="text-4xl font-black leading-[1.04] tracking-tight sm:text-5xl lg:text-6xl">
+                FRESH FRUITS,
+                <br />
                 <span className="text-transparent bg-clip-text bg-linear-to-r from-amber-300 via-yellow-200 to-emerald-200">
                   DELIVERED TO YOUR DOOR
                 </span>
               </h1>
 
-              <p className="max-w-2xl text-lg font-medium text-emerald-100 sm:text-xl mx-auto lg:mx-0">
-                Fresh • Healthy • Quality Produce
+              <p className="text-base sm:text-lg font-semibold text-emerald-100">
+                Fresh • Hygienic • Quality-Checked Fruits with Live GPS Tracking
               </p>
 
-              <p className="text-sm text-emerald-200/90 leading-relaxed max-w-xl mx-auto lg:mx-0">
-                Experience handpicked fruits and fresh vegetables sourced for purity and flavor. From juicy Shimla apples and sweet mangoes to tomatoes, carrots, potatoes, and palak—delivered daily to your doorstep.
+              <p className="text-xs sm:text-sm text-emerald-200/90 leading-relaxed max-w-xl mx-auto lg:mx-0">
+                Shop handpicked Shimla apples, Alphonso mangoes, imported kiwis, fruit combos, cold-pressed juices, and our signature Ashwath Fresh Palakova. Minimum order ₹200.
               </p>
 
-              {/* CTAs */}
-              <div className="flex flex-col items-center justify-center gap-3 pt-3 sm:flex-row lg:justify-start">
-                <Link to="/vegetables" className="w-full rounded-xl bg-amber-400 px-6 py-3.5 text-center text-sm font-black text-emerald-950 shadow-lg shadow-amber-950/20 transition hover:bg-amber-300 sm:w-auto">
-                  SHOP VEGETABLES
+              <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-2">
+                <Link
+                  to="/shop"
+                  className="w-full sm:w-auto bg-amber-400 hover:bg-amber-300 text-emerald-950 font-black px-8 py-3.5 rounded-2xl shadow-lg flex items-center justify-center gap-2 text-sm transition-transform hover:scale-105"
+                >
+                  <ShoppingBag className="w-4 h-4" />
+                  <span>SHOP NOW</span>
+                  <ArrowRight className="w-4 h-4" />
                 </Link>
-                <Link to="/fruits" className="w-full rounded-xl border border-white/20 bg-white/10 px-6 py-3.5 text-center text-sm font-bold text-white backdrop-blur transition hover:bg-white/20 sm:w-auto">
-                  EXPLORE FRUITS
+                <Link
+                  to="/category/fresh-fruits"
+                  className="w-full sm:w-auto border border-white/25 bg-white/10 hover:bg-white/20 text-white font-bold px-8 py-3.5 rounded-2xl backdrop-blur text-sm text-center"
+                >
+                  VIEW FRUITS
                 </Link>
               </div>
 
-              {/* Trust Badges */}
-              <div className="mx-auto grid max-w-md grid-cols-3 gap-3 border-t border-emerald-700/60 pt-6 text-center lg:mx-0 lg:text-left">
-                <div className="rounded-xl bg-white/5 px-2 py-2">
-                  <span className="block text-xl font-extrabold text-amber-300">₹200</span>
-                  <span className="text-[11px] text-emerald-200 uppercase font-semibold">Min Order</span>
+              <div className="mx-auto grid max-w-md grid-cols-3 gap-3 border-t border-emerald-700/60 pt-5 text-center lg:mx-0 lg:text-left">
+                <div className="rounded-xl bg-white/5 px-3 py-2">
+                  <span className="block text-lg font-black text-amber-300">₹200</span>
+                  <span className="text-[10px] text-emerald-200 uppercase font-bold">Min Order</span>
                 </div>
-                <div className="rounded-xl bg-white/5 px-2 py-2">
-                  <span className="block text-xl font-extrabold text-amber-300">100% COD</span>
-                  <span className="text-[11px] text-emerald-200 uppercase font-semibold">Pay On Delivery</span>
+                <div className="rounded-xl bg-white/5 px-3 py-2">
+                  <span className="block text-lg font-black text-amber-300">Live GPS</span>
+                  <span className="text-[10px] text-emerald-200 uppercase font-bold">Order Tracking</span>
                 </div>
-                <div className="rounded-xl bg-white/5 px-2 py-2">
-                  <span className="block text-xl font-extrabold text-amber-300">Fast</span>
-                  <span className="text-[11px] text-emerald-200 uppercase font-semibold">Doorstep Delivery</span>
+                <div className="rounded-xl bg-white/5 px-3 py-2">
+                  <span className="block text-lg font-black text-amber-300">UPI / COD</span>
+                  <span className="text-[10px] text-emerald-200 uppercase font-bold">Easy Payments</span>
                 </div>
               </div>
-
             </div>
 
-            {/* Right Fresh Produce Showcase Slider */}
+            {/* Right Slider */}
             <div className="lg:col-span-5">
               <div className="relative max-w-md mx-auto">
-                {/* Glow ring */}
                 <div className="absolute -inset-2 bg-linear-to-r from-amber-400 to-emerald-400 rounded-3xl blur-xl opacity-30 animate-pulse-subtle" />
-                
-                <div className="relative overflow-hidden rounded-4xl border border-white/20 bg-emerald-950/35 p-4 shadow-2xl backdrop-blur-md sm:p-5">
-                  <div className="mb-4 flex items-center justify-between px-1">
-                    <div>
-                      <span className="block text-[10px] font-black uppercase tracking-[0.2em] text-emerald-200">Fresh spotlight</span>
-                      <span className="mt-1 block text-sm font-bold text-white">Picked fresh for you</span>
-                    </div>
-                    <span className="rounded-full border border-emerald-200/20 bg-white/10 px-2.5 py-1 text-[10px] font-bold text-emerald-100">Fresh picks</span>
-                  </div>
+                <div className="relative overflow-hidden rounded-4xl border border-white/20 bg-emerald-950/40 p-4 shadow-2xl backdrop-blur-md">
                   <div className="relative aspect-[1.15] overflow-hidden rounded-3xl bg-white/10">
                     <div
-                      className={`flex h-full ${isSliderMoving ? 'transition-transform duration-1000 ease-in-out' : ''}`}
+                      className={`flex h-full ${isSliderMoving ? 'transition-transform duration-700 ease-in-out' : ''}`}
                       style={{ transform: `translateX(-${activeProduce * 100}%)` }}
                       onTransitionEnd={() => {
                         if (activeProduce >= produceShowcaseImages.length) {
@@ -155,204 +199,359 @@ export const HomePage = () => {
                         }
                       }}
                     >
-                    {sliderItems.map((produce, index) => (
-                      <div key={`${produce.name}-${index}`} className="relative h-full min-w-full">
-                        <img src={produce.img} alt={produce.name} className="h-full w-full object-cover" />
-                        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-linear-to-t from-slate-950/90 to-transparent p-5 pt-16">
-                          <div>
-                            <span className="block text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">{produce.type}</span>
-                            <span className="mt-1 block text-2xl font-black text-white">{produce.name}</span>
+                      {sliderItems.map((produce, index) => (
+                        <div key={`${produce.name}-${index}`} className="relative h-full min-w-full">
+                          <img src={produce.img} alt={produce.name} className="h-full w-full object-cover" />
+                          <div className="absolute inset-x-0 bottom-0 flex items-end justify-between bg-linear-to-t from-slate-950/90 to-transparent p-5 pt-16">
+                            <div>
+                              <span className="block text-[10px] font-black uppercase tracking-[0.18em] text-amber-300">
+                                {produce.type}
+                              </span>
+                              <span className="mt-1 block text-xl font-black text-white">{produce.name}</span>
+                            </div>
+                            <Link
+                              to="/shop"
+                              className="rounded-full bg-amber-400 px-3 py-1 text-[10px] font-black text-emerald-950"
+                            >
+                              Order Now
+                            </Link>
                           </div>
-                          <span className="rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur">Farm fresh</span>
                         </div>
-                      </div>
-                    ))}
+                      ))}
                     </div>
-                    <button type="button" onClick={showPreviousProduce} aria-label="Previous produce" className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-slate-950/35 text-white backdrop-blur transition hover:bg-slate-950/70">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsSliderMoving(true);
+                        setActiveProduce((c) => (c === 0 ? produceShowcaseImages.length - 1 : c - 1));
+                      }}
+                      aria-label="Previous fruit"
+                      className="absolute left-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/45 text-white hover:bg-slate-950/80"
+                    >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
-                    <button type="button" onClick={showNextProduce} aria-label="Next produce" className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-slate-950/35 text-white backdrop-blur transition hover:bg-slate-950/70">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsSliderMoving(true);
+                        setActiveProduce((c) => c + 1);
+                      }}
+                      aria-label="Next fruit"
+                      className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/45 text-white hover:bg-slate-950/80"
+                    >
                       <ChevronRight className="h-4 w-4" />
                     </button>
                   </div>
-                  <div className="mt-4 flex justify-center gap-1.5">
-                    {produceShowcaseImages.map((produce, index) => (
-                      <button key={produce.name} type="button" onClick={() => { setIsSliderMoving(true); setActiveProduce(index); }} aria-label={`Show ${produce.name}`} className={`h-1.5 rounded-full transition-all ${index === activeProduce % produceShowcaseImages.length ? 'w-7 bg-amber-300' : 'w-1.5 bg-white/35 hover:bg-white/70'}`} />
-                    ))}
-                  </div>
                 </div>
-
               </div>
             </div>
-
           </div>
         </div>
       </section>
 
-      {/* PRODUCE HIGHLIGHTS */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-4xl border border-slate-800 bg-slate-950 p-5 shadow-[0_24px_60px_-32px_rgba(15,23,42,0.8)] sm:p-8 lg:p-10">
-          <div className="absolute -right-16 -top-24 h-72 w-72 rounded-full bg-emerald-400/15 blur-3xl" />
-          <div className="relative flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-6">
-            <div>
-              <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-amber-300">Fresh from the farm</span>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-black text-white tracking-tight">What are you cooking today?</h2>
-            </div>
-            <p className="text-sm text-slate-300 max-w-sm">Choose fresh produce for everyday meals, delivered straight to your door.</p>
-          </div>
-
-          <div className="relative grid grid-cols-1 md:grid-cols-2 gap-5">
-            <Link to="/fruits" className="group relative flex min-h-72 flex-col justify-end overflow-hidden rounded-3xl p-6 shadow-xl ring-1 ring-white/10 transition duration-300 hover:-translate-y-1 hover:ring-amber-300/50">
-              <img src="https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&q=85&w=1200" alt="Fresh fruits" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-              <div className="absolute inset-0 bg-linear-to-t from-slate-950 via-slate-950/30 to-transparent" />
-              <div className="relative">
-                <span className="inline-flex rounded-full bg-amber-300 px-3 py-1 text-[11px] font-black text-slate-950">SWEET & JUICY</span>
-                <h3 className="mt-3 text-3xl font-black text-white">Fresh Fruits</h3>
-                <span className="mt-2 inline-flex items-center text-sm font-bold text-amber-100">Naturally sweet and refreshing <span className="ml-2 transition-transform group-hover:translate-x-1">→</span></span>
-              </div>
-            </Link>
-
-            <Link to="/vegetables" className="group relative flex min-h-72 flex-col justify-end overflow-hidden rounded-3xl p-6 shadow-xl ring-1 ring-white/10 transition duration-300 hover:-translate-y-1 hover:ring-emerald-300/50">
-              <img src="https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&q=85&w=1200" alt="Fresh vegetables" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
-              <div className="absolute inset-0 bg-linear-to-t from-emerald-950 via-emerald-950/30 to-transparent" />
-              <div className="relative">
-                <span className="inline-flex rounded-full bg-emerald-300 px-3 py-1 text-[11px] font-black text-emerald-950">FARM TO KITCHEN</span>
-                <h3 className="mt-3 text-3xl font-black text-white">Fresh Vegetables</h3>
-                <span className="mt-2 inline-flex items-center text-sm font-bold text-emerald-100">Fresh from farm to kitchen <span className="ml-2 transition-transform group-hover:translate-x-1">→</span></span>
-              </div>
+      {/* TODAY'S OFFERS & COUPONS BANNER */}
+      {coupons.filter((c) => c.active).length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
+              <Tag className="w-5 h-5 text-orange-500" />
+              <span>Today's Offers & Promo Coupons</span>
+            </h2>
+            <Link to="/cart" className="text-xs font-bold text-emerald-700 hover:underline">
+              Apply in Cart →
             </Link>
           </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {coupons
+              .filter((c) => c.active)
+              .slice(0, 3)
+              .map((coupon) => (
+                <div
+                  key={coupon.id}
+                  className="bg-linear-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-xs"
+                >
+                  <div>
+                    <span className="inline-block bg-orange-500 text-white text-[10px] font-black px-2 py-0.5 rounded uppercase">
+                      {coupon.type === 'percentage' ? `${coupon.value}% OFF` : `₹${coupon.value} OFF`}
+                    </span>
+                    <h3 className="text-sm font-extrabold text-slate-900 mt-1">{coupon.title}</h3>
+                    <p className="text-[11px] text-slate-600">{coupon.description}</p>
+                  </div>
+                  <button
+                    onClick={() => handleCopyCoupon(coupon.code)}
+                    className="shrink-0 bg-white hover:bg-amber-100 border border-dashed border-amber-400 px-3 py-2 rounded-xl text-xs font-black text-amber-900 flex items-center gap-1.5"
+                  >
+                    {copiedCode === coupon.code ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>{coupon.code}</span>
+                        <Copy className="w-3.5 h-3.5 text-amber-600" />
+                      </>
+                    )}
+                  </button>
+                </div>
+              ))}
+          </div>
+        </section>
+      )}
+
+      {/* SHOP BY CATEGORY */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+        <div className="flex justify-between items-end border-b border-slate-100 pb-3">
+          <div>
+            <span className="text-[11px] font-extrabold text-emerald-600 uppercase tracking-wider block">
+              Explore Aisles
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900">Shop by Category</h2>
+          </div>
+          <Link to="/shop" className="text-xs font-bold text-emerald-700 hover:underline flex items-center gap-1">
+            All Categories <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
         </div>
-      </section>
 
-      {/* SPECIAL PRODUCT HIGHLIGHT: ASHWATH FRESH PALAKOVA */}
-      <section id="palakova" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-4xl bg-linear-to-br from-emerald-700 via-emerald-800 to-slate-950 p-6 text-white shadow-[0_24px_60px_-30px_rgba(6,95,70,0.8)] sm:p-10">
-          {/* Subtle Background Glow */}
-          <div className="absolute -right-20 -top-24 h-96 w-96 rounded-full bg-amber-300/15 blur-3xl" />
-          
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-            
-            {/* Left Content */}
-            <div className="lg:col-span-7 space-y-4">
-              <span className="inline-flex items-center space-x-1.5 rounded-full border border-amber-200/30 bg-amber-300/15 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-amber-100">
-                <Sparkles className="w-3.5 h-3.5 text-yellow-200" />
-                <span>Special Products Section</span>
+        <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-9 gap-3">
+          {categories.map((cat) => (
+            <Link
+              key={cat.id}
+              to={`/category/${cat.slug}`}
+              className="group bg-white hover:bg-emerald-600 border border-slate-200/80 hover:border-emerald-600 rounded-2xl p-3 text-center transition-all shadow-xs hover:shadow-md flex flex-col items-center justify-center gap-2"
+            >
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 group-hover:bg-white/20 group-hover:text-white flex items-center justify-center">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <span className="text-[11px] font-bold text-slate-800 group-hover:text-white line-clamp-2 leading-tight">
+                {cat.name}
               </span>
+            </Link>
+          ))}
+        </div>
+      </section>
 
-              <h2 className="text-3xl sm:text-4xl font-black tracking-tight text-white">
+      {/* TRENDING FRUITS */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+        <div className="flex justify-between items-end border-b border-slate-100 pb-3">
+          <div>
+            <span className="text-[11px] font-extrabold text-orange-600 uppercase tracking-wider flex items-center gap-1">
+              <Flame className="w-3.5 h-3.5" /> Popular Right Now
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900">Trending Fruits</h2>
+          </div>
+          <Link to="/shop" className="text-xs font-bold text-emerald-700 hover:underline">
+            View All →
+          </Link>
+        </div>
+        {loading ? (
+          <ProductGridSkeleton count={4} />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {trendingFruits.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* BEST SELLERS */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+        <div className="flex justify-between items-end border-b border-slate-100 pb-3">
+          <div>
+            <span className="text-[11px] font-extrabold text-emerald-600 uppercase tracking-wider flex items-center gap-1">
+              <Award className="w-3.5 h-3.5" /> Customer Favorites
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900">Best Sellers</h2>
+          </div>
+          <Link to="/shop" className="text-xs font-bold text-emerald-700 hover:underline">
+            Shop All →
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {bestSellers.map((p) => (
+            <ProductCard key={p.id} product={p} />
+          ))}
+        </div>
+      </section>
+
+      {/* SEASONAL & IMPORTED FRUITS */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="bg-amber-50/70 border border-amber-200/70 rounded-3xl p-6 space-y-4">
+          <div className="flex justify-between items-center">
+            <div>
+              <span className="text-[10px] font-black uppercase text-amber-700 flex items-center gap-1">
+                <Sun className="w-3.5 h-3.5" /> Peak Harvest
+              </span>
+              <h3 className="text-xl font-black text-slate-900">Seasonal & Tropical</h3>
+            </div>
+            <Link to="/category/seasonal-fruits" className="text-xs font-bold text-amber-800 hover:underline">
+              Explore →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {seasonalFruits.slice(0, 2).map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-emerald-50/70 border border-emerald-200/70 rounded-3xl p-6 space-y-4">
+          <div className="flex justify-between items-center">
+            <div>
+              <span className="text-[10px] font-black uppercase text-emerald-700 flex items-center gap-1">
+                <Plane className="w-3.5 h-3.5" /> Exotic Orchards
+              </span>
+              <h3 className="text-xl font-black text-slate-900">Imported Fruits</h3>
+            </div>
+            <Link to="/category/imported-fruits" className="text-xs font-bold text-emerald-800 hover:underline">
+              Explore →
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {importedFruits.slice(0, 2).map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* SPECIAL PRODUCT: ASHWATH FRESH PALAKOVA */}
+      <section id="palakova" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="relative overflow-hidden rounded-4xl bg-linear-to-br from-amber-600 via-amber-700 to-orange-800 p-6 text-white shadow-xl sm:p-10">
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <span className="inline-flex items-center space-x-1.5 rounded-full border border-amber-200/30 bg-amber-950/30 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-amber-100">
+                <Sparkles className="w-3.5 h-3.5 text-yellow-200" />
+                <span>Special Products</span>
+              </span>
+              <h2 className="text-3xl sm:text-4xl font-black tracking-tight">
                 ASHWATH FRESH PALAKOVA
               </h2>
-
-              <p className="max-w-xl text-sm leading-relaxed text-emerald-50">
-                {palakovaProduct.description || 'Traditional authentic homemade milk sweet prepared with 100% pure fresh milk and natural sugar.'}
+              <p className="max-w-xl text-sm leading-relaxed text-amber-100">
+                {palakovaProduct.description}
               </p>
-
-              <div className="flex items-baseline space-x-2 pt-1">
-                <span className="text-3xl sm:text-4xl font-black text-white">₹{palakovaProduct.price || 130}</span>
-                <span className="text-sm font-bold text-amber-200">/ {palakovaProduct.unit || '250 grams'}</span>
-              </div>
-
-              <p className="pt-2 text-sm font-bold text-amber-100">
-                A traditional homemade taste, made to be remembered.
-              </p>
-            </div>
-
-            {/* Right Image */}
-            <div className="lg:col-span-5 flex justify-center">
-              <div className="relative w-full max-w-xs rotate-2 rounded-3xl bg-white p-3 shadow-2xl transition-transform duration-300 hover:rotate-0">
-                <img
-                  src={palakovaProduct.imageUrl}
-                  alt="Ashwath Fresh Palakova"
-                  className="w-full h-64 object-cover rounded-2xl"
-                />
-                <div className="p-3 text-center">
-                  <span className="text-xs font-bold text-slate-900 block">Authentic Homemade Palakova</span>
-                  <span className="text-[11px] text-emerald-600 font-semibold">Available for Home Delivery</span>
-                </div>
+              <div className="flex items-baseline space-x-2">
+                <span className="text-3xl sm:text-4xl font-black">₹{palakovaProduct.price}</span>
+                <span className="text-sm font-bold text-amber-200">/ {palakovaProduct.unit}</span>
               </div>
             </div>
-
+            <div className="lg:col-span-5">
+              <div className="max-w-xs mx-auto text-slate-900">
+                <ProductCard product={palakovaProduct} />
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* ABOUT US */}
-      <section id="about" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="rounded-3xl bg-emerald-50 border border-emerald-100 p-7 sm:p-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-          <img
-            src={palakovaProduct.imageUrl}
-            alt="Freshly prepared Ashwath Fresh Palakova"
-            className="h-48 w-full rounded-2xl object-cover md:h-40 md:w-56"
-            loading="lazy"
-          />
-          <div className="max-w-2xl space-y-2">
-            <span className="text-xs font-extrabold text-emerald-700 uppercase tracking-wider">About ASHWATH Fresh</span>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900">Fresh produce with a familiar, homemade touch</h2>
-            <p className="text-sm leading-relaxed text-slate-600">We bring carefully selected fruits and vegetables to your doorstep, along with our signature traditional homemade Palakova.</p>
+      {/* RECENTLY VIEWED & RECOMMENDED */}
+      {recentProducts.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+          <h2 className="text-2xl font-black text-slate-900 border-b border-slate-100 pb-3">
+            Recently Viewed Fruits
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {recentProducts.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
           </div>
+        </section>
+      )}
+
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+        <div className="flex justify-between items-end border-b border-slate-100 pb-3">
+          <h2 className="text-2xl font-black text-slate-900">Recommended For You</h2>
+          <Link to="/shop" className="text-xs font-bold text-emerald-700 hover:underline">
+            Browse All →
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {recommendedProducts.map((p) => (
+            <ProductCard key={p.id} product={p} />
+          ))}
         </div>
       </section>
 
-      {/* WHY CHOOSE US BENEFITS */}
+      {/* CUSTOMER REVIEWS */}
       <section className="bg-slate-100/80 py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div className="text-center max-w-2xl mx-auto space-y-2">
-            <span className="text-xs font-extrabold text-emerald-600 uppercase tracking-wider">Store Guarantees</span>
-            <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Why Choose ASHWATH Fresh?</h2>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          <div className="text-center max-w-xl mx-auto space-y-1">
+            <span className="text-xs font-extrabold text-emerald-600 uppercase tracking-wider">
+              Verified Buyers
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black text-slate-900">What Our Customers Say</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center font-bold">
-                <CheckCircle className="w-6 h-6" />
+            {reviews.slice(0, 3).map((rev) => (
+              <div
+                key={rev.id}
+                className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-3"
+              >
+                <div className="flex items-center gap-1 text-amber-400">
+                  {Array.from({ length: rev.rating || 5 }).map((_, i) => (
+                    <Star key={i} className="w-4 h-4 fill-current" />
+                  ))}
+                </div>
+                {rev.title && <h4 className="text-sm font-extrabold text-slate-900">{rev.title}</h4>}
+                <p className="text-xs text-slate-600 leading-relaxed">"{rev.comment}"</p>
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                  <span className="font-bold text-slate-900">{rev.userName}</span>
+                  {rev.verifiedPurchase && (
+                    <span className="text-emerald-700 font-bold flex items-center gap-1">
+                      <CheckCircle className="w-3 h-3" /> Verified Buyer
+                    </span>
+                  )}
+                </div>
               </div>
-              <h3 className="text-lg font-bold text-slate-900">100% Farm Fresh Quality</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Every fruit is inspected for natural sweetness, firmness, and ripeness before packing to ensure superior quality.
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 bg-amber-100 text-amber-700 rounded-2xl flex items-center justify-center font-bold">
-                <ShieldCheck className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">Cash on Delivery Only</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Zero online payment risks. Verify your fruit box upon arrival and pay directly in cash.
-              </p>
-            </div>
-
-            <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
-              <div className="w-12 h-12 bg-blue-100 text-blue-700 rounded-2xl flex items-center justify-center font-bold">
-                <Truck className="w-6 h-6" />
-              </div>
-              <h3 className="text-lg font-bold text-slate-900">Reliable Home Delivery</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Fast doorstep fruit delivery in Bairamalguda, Hyderabad.
-              </p>
-            </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* DIRECT CALL TO ACTION */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-slate-900 text-white rounded-3xl p-8 sm:p-12 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div className="space-y-2">
-            <h3 className="text-2xl sm:text-3xl font-black">Need Bulk Fruit Orders or Assistance?</h3>
-            <p className="text-xs sm:text-sm text-slate-400">Call our direct helpline for custom fruit combos, party orders, or Palakova orders.</p>
+      {/* NEWSLETTER & CALL CTA */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-emerald-900 text-white rounded-3xl p-8 space-y-4">
+          <div className="flex items-center gap-2 text-amber-300 text-xs font-black uppercase">
+            <Mail className="w-4 h-4" /> Fresh Harvest Alerts
+          </div>
+          <h3 className="text-2xl font-black">Get Weekly Fruit Combos & Offers</h3>
+          <form onSubmit={handleNewsletter} className="flex flex-col sm:flex-row gap-3">
+            <input
+              type="email"
+              required
+              value={newsletterEmail}
+              onChange={(e) => setNewsletterEmail(e.target.value)}
+              placeholder="Enter your email address"
+              className="flex-1 bg-white/10 border border-white/20 rounded-xl px-4 py-3 text-xs text-white placeholder:text-emerald-200 focus:outline-none focus:bg-white/20"
+            />
+            <button
+              type="submit"
+              className="bg-amber-400 hover:bg-amber-300 text-emerald-950 font-black text-xs px-6 py-3 rounded-xl"
+            >
+              Subscribe
+            </button>
+          </form>
+        </div>
+
+        <div className="bg-slate-900 text-white rounded-3xl p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+          <div className="space-y-2 text-center sm:text-left">
+            <h3 className="text-2xl font-black">Order by Phone or Bulk Inquiry</h3>
+            <p className="text-xs text-slate-400">
+              Serving Tadakanapally, Kurnool & Bairamalguda, Hyderabad.
+            </p>
           </div>
           <a
-            href="tel:9346763478"
-            className="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-8 py-4 rounded-2xl shadow-lg flex items-center space-x-2 text-sm shrink-0 transition-transform hover:scale-105"
+            href={`tel:${settings.phone || '9346763478'}`}
+            className="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-7 py-3.5 rounded-2xl shadow-lg flex items-center gap-2 text-sm shrink-0"
           >
-            <PhoneCall className="w-5 h-5" />
-            <span>Call 9346763478</span>
+            <PhoneCall className="w-4 h-4" />
+            <span>{settings.phone || '9346763478'}</span>
           </a>
         </div>
       </section>
-
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { User, ShieldCheck, Bell } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export const AdminHeader = ({ title, subtitle }) => {

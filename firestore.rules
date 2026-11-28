@@ -2,52 +2,162 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
     function isSignedIn() {
       return request.auth != null;
     }
-    
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasRole(role) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        userDoc().role == role;
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    function isDeliveryPartner() {
+      return hasRole('delivery');
+    }
+
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
-    function isAdmin() {
-      return isSignedIn() && 
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
-    }
-
-    // Public readable collections (Products, Categories, Settings)
+    // Public catalog & settings
     match /products/{productId} {
       allow read: if true;
-      allow write, create, update, delete: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
     match /categories/{categoryId} {
       allow read: if true;
-      allow write, create, update, delete: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
-    match /settings/{settingId} {
+    match /storeSettings/{docId} {
       allow read: if true;
-      allow write, create, update, delete: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
-    // Customer Profiles
+    // Backward-compatible settings collection
+    match /settings/{docId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Product Reviews
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // Coupons - readable by signed-in users for eligibility preview; server validates on order creation
+    match /coupons/{couponId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Customer / Admin / Delivery user profiles
     match /users/{userId} {
-      allow read, update: if isOwner(userId) || isAdmin();
-      allow create: if isSignedIn();
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && (!('role' in request.resource.data) || request.resource.data.role == 'customer');
+      allow update: if isAdmin() || (
+        isOwner(userId) &&
+        (!('role' in request.resource.data) || request.resource.data.role == resource.data.role)
+      );
       allow list, delete: if isAdmin();
     }
 
-    // Orders Collection
-    match /orders/{orderId} {
-      // Anyone can create an order (guest checkout supported)
-      allow create: if true;
-      // Customers can read their own order; Admins can read all
-      allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
-      // Only admins can update or delete orders
-      allow update, delete: if isAdmin();
+    // Persisted Carts per authenticated customer
+    match /carts/{userId} {
+      allow read, write: if isOwner(userId) || isAdmin();
     }
 
+    // Orders Collection - sensitive updates enforced on backend/Cloud Functions
+    match /orders/{orderId} {
+      allow read: if isAdmin() ||
+        (isSignedIn() && resource.data.customerId == request.auth.uid) ||
+        (isDeliveryPartner() && resource.data.deliveryPartnerId == request.auth.uid);
+
+      // Direct client creation allowed ONLY for COD orders meeting ₹200 minimum when Cloud Functions aren't handling it;
+      // Online Razorpay orders & sensitive status changes should go through Cloud Functions.
+      allow create: if isSignedIn() &&
+        request.resource.data.customerId == request.auth.uid &&
+        request.resource.data.subtotal >= 200 &&
+        request.resource.data.paymentMethod == 'COD' &&
+        request.resource.data.paymentStatus == 'Pending' &&
+        request.resource.data.orderStatus == 'Pending';
+
+      allow update: if isAdmin() ||
+        (isDeliveryPartner() &&
+          resource.data.deliveryPartnerId == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'orderStatus', 'paymentStatus', 'timeline', 'updatedAt'
+          ])) ||
+        (isSignedIn() &&
+          resource.data.customerId == request.auth.uid &&
+          resource.data.orderStatus in ['Pending', 'Confirmed', 'Accepted'] &&
+          request.resource.data.orderStatus == 'Cancelled' &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'orderStatus', 'cancellationReason', 'timeline', 'updatedAt'
+          ]));
+
+      allow delete: if isAdmin();
+    }
+
+    // Payments & Transactions - strictly read-only for owner, writable only by Admin/Cloud Functions
+    match /payments/{paymentId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    match /transactions/{txId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    // Delivery Partners & Assignments
+    match /deliveryPartners/{partnerId} {
+      allow read: if isAdmin() || isOwner(partnerId) || isDeliveryPartner();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || isOwner(partnerId);
+    }
+
+    match /deliveryAssignments/{assignmentId} {
+      allow read: if isAdmin() || (isDeliveryPartner() && resource.data.partnerId == request.auth.uid);
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isDeliveryPartner() && resource.data.partnerId == request.auth.uid);
+    }
+
+    // Real-time GPS Live Locations
+    match /liveLocations/{orderId} {
+      allow read: if isAdmin() ||
+        (isSignedIn() && get(/databases/$(database)/documents/orders/$(orderId)).data.customerId == request.auth.uid) ||
+        (isDeliveryPartner() && get(/databases/$(database)/documents/orders/$(orderId)).data.deliveryPartnerId == request.auth.uid);
+
+      allow create, update: if isAdmin() ||
+        (isDeliveryPartner() && get(/databases/$(database)/documents/orders/$(orderId)).data.deliveryPartnerId == request.auth.uid);
+
+      allow delete: if isAdmin();
+    }
+
+    // Notifications
+    match /notifications/{notifId} {
+      allow read, update: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn();
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // Newsletter Subscribers
+    match /subscribers/{subId} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
   }
 }

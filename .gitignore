@@ -40,3 +40,9 @@ lerna-debug.log*
 # Temporary files
 *.tmp
 *.temp
+
+# Cloud Functions secrets & dependencies
+functions/.env
+functions/.env.*
+!functions/.env.example
+functions/node_modules/

@@ -68,7 +68,7 @@ export const AdminBrandPage = () => {
                   </button>
                 </div>
               ) : (
-                <div className="w-20 h-20 bg-gradient-to-tr from-emerald-600 to-green-500 rounded-2xl flex items-center justify-center font-black text-white text-3xl shadow-md">
+                <div className="w-20 h-20 bg-linear-to-tr from-emerald-600 to-green-500 rounded-2xl flex items-center justify-center font-black text-white text-3xl shadow-md">
                   AF
                 </div>
               )}
