@@ -38,7 +38,7 @@ export const ProductDetailPage = () => {
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [selectedVariant, setSelectedVariant] = useState(null);
   const [quantity, setQuantity] = useState(1);
-  const [pincode, setPincode] = useState('500079');
+  const [pincode, setPincode] = useState('500074');
   const [pincodeStatus, setPincodeStatus] = useState(null);
 
   // Review form state
@@ -105,7 +105,7 @@ export const ProductDetailPage = () => {
       setPincodeStatus({ ok: false, text: 'Enter a valid 6-digit pincode.' });
       return;
     }
-    const serviceable = settings.serviceablePincodes || ['500079'];
+    const serviceable = settings.serviceablePincodes || ['500074', '500079'];
     if (serviceable.includes(cleaned) || cleaned.startsWith('500') || cleaned.startsWith('518')) {
       setPincodeStatus({
         ok: true,
@@ -353,7 +353,7 @@ export const ProductDetailPage = () => {
                 maxLength={6}
                 value={pincode}
                 onChange={(e) => setPincode(e.target.value)}
-                placeholder="Enter 6-digit pincode (e.g. 500079)"
+                placeholder="Enter 6-digit pincode (e.g. 500074)"
                 className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-emerald-500"
               />
               <button

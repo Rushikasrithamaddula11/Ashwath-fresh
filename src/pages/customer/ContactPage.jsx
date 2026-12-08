@@ -44,8 +44,8 @@ export const ContactPage = () => {
             <div className="flex items-start space-x-3">
               <MapPin className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
               <div>
-                <strong className="block text-slate-900 text-sm">Origin Location</strong>
-                <span className="text-slate-600">{settings.address?.originLocation || 'Tadakanapally, Kurnool'}</span>
+                <strong className="block text-slate-900 text-sm">Location</strong>
+                <span className="text-slate-600">{settings.address?.originLocation || 'LB Nagar, Hyderabad'}</span>
               </div>
             </div>
 
@@ -54,9 +54,7 @@ export const ContactPage = () => {
               <div>
                 <strong className="block text-slate-900 text-sm">Store Address</strong>
                 <p className="text-slate-600 leading-relaxed pt-1">
-                  Plot No. 32, H.No. 7-2-32/P,<br />
-                  Road No. 5, Durga Nagar,<br />
-                  Bairamalguda, Hyderabad – 500079
+                  {settings.address?.fullAddress || 'LB Nagar, Hyderabad - 500074'}
                 </p>
               </div>
             </div>

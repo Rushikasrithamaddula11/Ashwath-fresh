@@ -62,14 +62,26 @@ const setLocalData = (key, data) => {
   }
 };
 
-const normalizeSettings = (settings) => ({
-  ...INITIAL_SETTINGS,
-  ...settings,
-  address: {
-    ...INITIAL_SETTINGS.address,
-    ...(settings?.address || {}),
-  },
-});
+const normalizeSettings = (settings) => {
+  const merged = {
+    ...INITIAL_SETTINGS,
+    ...settings,
+    address: {
+      ...INITIAL_SETTINGS.address,
+      ...(settings?.address || {}),
+    },
+  };
+
+  if (
+    merged.address?.fullAddress?.includes('Bairamalguda') ||
+    merged.address?.area?.includes('Bairamalguda') ||
+    merged.address?.originLocation?.includes('Tadakanapally')
+  ) {
+    merged.address = { ...INITIAL_SETTINGS.address };
+  }
+
+  return merged;
+};
 
 const slugify = (text = '') =>
   text

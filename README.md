@@ -9,8 +9,8 @@
 - **Primary Focus**: Fresh Fruits, Fruit Delivery, Online Fruit Shopping
 - **Special Product**: Ashwath Fresh Palakova (₹130 / 250 grams)
 - **Phone / Helpline**: `9346763478`
-- **Location**: Tadakanapally, Kurnool
-- **Store Address**: Plot No. 32, H.No. 7-2-32/P, Road No. 5, Durga Nagar, Bairamalguda, Hyderabad – 500079
+- **Location**: LB Nagar, Hyderabad
+- **Store Address**: LB Nagar, Hyderabad - 500074
 - **Minimum Order**: ₹200 (enforced on both frontend Cart/Checkout and backend Cloud Functions)
 - **Payments**: Razorpay (UPI, Google Pay, PhonePe, Debit/Credit Cards, NetBanking) & Cash on Delivery (COD)
 

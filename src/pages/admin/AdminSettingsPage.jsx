@@ -16,7 +16,7 @@ export const AdminSettingsPage = () => {
     freeDeliveryMinAmount: settings.freeDeliveryMinAmount ?? 300,
     codEnabled: settings.codEnabled !== undefined ? settings.codEnabled : true,
     razorpayEnabled: settings.razorpayEnabled !== undefined ? settings.razorpayEnabled : true,
-    serviceablePincodesText: (settings.serviceablePincodes || ['500079']).join(', '),
+    serviceablePincodesText: (settings.serviceablePincodes || ['500074', '500079']).join(', '),
     storeLat: settings.storeLat || 17.3457,
     storeLng: settings.storeLng || 78.5522,
     bannerMessage: settings.bannerMessage || '',
@@ -188,7 +188,7 @@ export const AdminSettingsPage = () => {
           <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
             <strong className="block text-slate-900 mb-1">Registered Store Address</strong>
             <p className="text-slate-600">
-              Location: Tadakanapally, Kurnool • Plot No. 32, H.No. 7-2-32/P, Road No. 5, Durga Nagar, Bairamalguda, Hyderabad – 500079
+              {settings.address?.fullAddress || 'LB Nagar, Hyderabad - 500074'}
             </p>
           </div>
 

@@ -16,10 +16,10 @@ export const AddressesPage = () => {
     phone: currentUser?.phone || '',
     houseNo: '',
     street: '',
-    area: 'Durga Nagar, Bairamalguda',
+    area: 'LB Nagar',
     city: 'Hyderabad',
     state: 'Telangana',
-    pincode: '500079',
+    pincode: '500074',
     isDefault: true,
   });
 

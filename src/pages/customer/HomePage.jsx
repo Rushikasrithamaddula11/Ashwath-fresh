@@ -540,7 +540,7 @@ export const HomePage = () => {
           <div className="space-y-2 text-center sm:text-left">
             <h3 className="text-2xl font-black">Order by Phone or Bulk Inquiry</h3>
             <p className="text-xs text-slate-400">
-              Serving Tadakanapally, Kurnool & Bairamalguda, Hyderabad.
+              Serving LB Nagar, Hyderabad & surrounding areas.
             </p>
           </div>
           <a

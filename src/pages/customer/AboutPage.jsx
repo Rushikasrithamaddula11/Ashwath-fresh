@@ -24,8 +24,8 @@ export const AboutPage = () => {
             At ASHWATH Fresh, every batch of apples, bananas, mangoes, citrus, and imported fruits is inspected for ripeness, sweetness, and hygiene before leaving our store.
           </p>
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            We proudly serve customers from <strong>Tadakanapally, Kurnool</strong> and our store at{' '}
-            <strong>{settings.address?.fullAddress}</strong>, offering real-time GPS delivery tracking and convenient UPI, Card, NetBanking, and Cash on Delivery options.
+            We proudly serve customers from our store at{' '}
+            <strong>{settings.address?.fullAddress || 'LB Nagar, Hyderabad - 500074'}</strong>, offering real-time GPS delivery tracking and convenient UPI, Card, NetBanking, and Cash on Delivery options.
           </p>
 
           <div className="pt-2">

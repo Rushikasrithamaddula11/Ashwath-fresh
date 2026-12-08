@@ -169,7 +169,7 @@ export const Footer = () => {
                 <MapPin className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
                 <div>
                   <span className="text-[10px] text-slate-400 block uppercase font-bold">Location</span>
-                  <span>{settings.address?.originLocation || 'Tadakanapally, Kurnool'}</span>
+                  <span>{settings.address?.originLocation || 'LB Nagar, Hyderabad'}</span>
                 </div>
               </div>
               <div className="flex items-start space-x-2">
@@ -177,8 +177,7 @@ export const Footer = () => {
                 <div>
                   <span className="text-[10px] text-slate-400 block uppercase font-bold">Store Address</span>
                   <p className="leading-relaxed text-[11px] text-slate-300">
-                    {settings.address?.fullAddress ||
-                      'Plot No. 32, H.No. 7-2-32/P, Road No. 5, Durga Nagar, Bairamalguda, Hyderabad – 500079'}
+                    {settings.address?.fullAddress || 'LB Nagar, Hyderabad - 500074'}
                   </p>
                 </div>
               </div>

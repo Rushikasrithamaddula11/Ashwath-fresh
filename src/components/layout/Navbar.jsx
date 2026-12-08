@@ -90,7 +90,7 @@ export const Navbar = () => {
             <div className="hidden md:flex items-center space-x-4 text-emerald-100 shrink-0">
               <span className="flex items-center gap-1">
                 <MapPin className="w-3.5 h-3.5 text-emerald-300" />
-                {settings.address?.originLocation || 'Tadakanapally, Kurnool'}
+                {settings.address?.originLocation || 'LB Nagar, Hyderabad'}
               </span>
               <a
                 href={`tel:${settings.phone || '9346763478'}`}

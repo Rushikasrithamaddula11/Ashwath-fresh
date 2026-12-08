@@ -141,7 +141,7 @@ export const OrderDetailPage = () => {
             <span className="text-[10px] font-extrabold uppercase text-slate-400 block">Store & Payment Info</span>
             <p className="font-bold text-slate-900">ASHWATH Fresh Fruits & Products</p>
             <p className="text-slate-600">
-              Plot No. 32, H.No. 7-2-32/P, Road No. 5, Durga Nagar, Bairamalguda, Hyderabad – 500079
+              LB Nagar, Hyderabad - 500074
             </p>
             {order.razorpayPaymentId && (
               <p className="font-mono text-[11px] text-emerald-700 pt-1">
