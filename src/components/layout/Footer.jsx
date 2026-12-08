@@ -85,7 +85,7 @@ export const Footer = () => {
               </div>
             </div>
             <p className="text-xs leading-relaxed text-slate-400">
-              Your premium online fruit shop delivering farm-fresh apples, bananas, mangoes, imported fruits, juices, and authentic Tadakanapally Palakova.
+              Your premium online fruit shop delivering farm-fresh apples, bananas, mangoes, imported fruits, juices, and traditional homemade Palakova.
             </p>
 
             {/* Newsletter Subscription */}

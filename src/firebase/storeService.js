@@ -62,6 +62,18 @@ const setLocalData = (key, data) => {
   }
 };
 
+const hasLegacyAddress = (addr = {}) => {
+  const combined = `${addr.fullAddress || ''} ${addr.businessAddress || ''} ${addr.originLocation || ''} ${addr.area || ''} ${addr.pincode || ''}`.toLowerCase();
+  return (
+    combined.includes('bairamalguda') ||
+    combined.includes('durga nagar') ||
+    combined.includes('7-2-32') ||
+    combined.includes('500079') ||
+    combined.includes('tadakanapally') ||
+    combined.includes('kurnool')
+  );
+};
+
 const normalizeSettings = (settings) => {
   const merged = {
     ...INITIAL_SETTINGS,
@@ -72,11 +84,7 @@ const normalizeSettings = (settings) => {
     },
   };
 
-  if (
-    merged.address?.fullAddress?.includes('Bairamalguda') ||
-    merged.address?.area?.includes('Bairamalguda') ||
-    merged.address?.originLocation?.includes('Tadakanapally')
-  ) {
+  if (hasLegacyAddress(merged.address)) {
     merged.address = { ...INITIAL_SETTINGS.address };
   }
 

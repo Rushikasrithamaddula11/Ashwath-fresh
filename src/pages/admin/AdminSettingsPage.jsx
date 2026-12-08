@@ -19,6 +19,8 @@ export const AdminSettingsPage = () => {
     serviceablePincodesText: (settings.serviceablePincodes || ['500074', '500079']).join(', '),
     storeLat: settings.storeLat || 17.3457,
     storeLng: settings.storeLng || 78.5522,
+    originLocation: settings.address?.originLocation || 'LB Nagar, Hyderabad',
+    fullAddress: settings.address?.fullAddress || 'LB Nagar, Hyderabad - 500074',
     bannerMessage: settings.bannerMessage || '',
   });
 
@@ -40,6 +42,11 @@ export const AdminSettingsPage = () => {
       storeLat: Number(formData.storeLat),
       storeLng: Number(formData.storeLng),
       serviceablePincodes,
+      address: {
+        ...(settings.address || {}),
+        originLocation: formData.originLocation,
+        fullAddress: formData.fullAddress,
+      },
     });
     setSaved(true);
     toast?.success('Store settings saved!');
@@ -185,11 +192,28 @@ export const AdminSettingsPage = () => {
             </label>
           </div>
 
-          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
-            <strong className="block text-slate-900 mb-1">Registered Store Address</strong>
-            <p className="text-slate-600">
-              {settings.address?.fullAddress || 'LB Nagar, Hyderabad - 500074'}
-            </p>
+          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+            <strong className="block text-slate-900">Registered Store Address</strong>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-bold text-slate-600 uppercase mb-1">Location</label>
+                <input
+                  type="text"
+                  value={formData.originLocation}
+                  onChange={(e) => setFormData({ ...formData, originLocation: e.target.value })}
+                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 uppercase mb-1">Full Store Address</label>
+                <input
+                  type="text"
+                  value={formData.fullAddress}
+                  onChange={(e) => setFormData({ ...formData, fullAddress: e.target.value })}
+                  className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl"
+                />
+              </div>
+            </div>
           </div>
 
           <div className="pt-3 border-t border-slate-100 flex justify-end">
